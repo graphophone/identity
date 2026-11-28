@@ -3,13 +3,13 @@ syntax = "proto3";
 package identity;
 
 service Identity {
-    rpc GetProfiles(UserIds) returns (Profiles) {}
-    rpc GetBasicProfile(UserId) returns (Profile) {}
-    rpc GetFullProfile(FullProfileReq) returns (FullProfile) {}
+    rpc GetBasicUsers(UserIds) returns (BasicUsersData) {}
+    rpc GetBasicUser(UserId) returns (BasicUserData) {}
+    rpc GetFullUser(GetFullUserReq) returns (FullUserData) {}
     rpc CreateUser(CreateUserReq) returns (UserId) {}
     rpc DeleteUser(UserId) returns (Empty) {}
-    rpc UpdateProfile(UpdateProfileReq) returns (Empty) {}
-    rpc RequestUploadImage(UploadImageReq) returns (UploadImageRes) {}
+    rpc UpdateUser(UpdateUserReq) returns (Empty) {}
+    rpc RequestUploadImage(UploadImageReq) returns (UploadImageData) {}
     rpc NotifyUploadAvatar(NotifyUploadImageReq) returns (Empty) {}
     rpc RemoveAvatar(RemoveImageReq) returns (Empty) {}
     rpc NotifyUploadBanner(NotifyUploadImageReq) returns (Empty) {}
@@ -24,30 +24,30 @@ message UserIds {
     repeated int64 user_ids = 1;
 }
 
-message Profile {
+message BasicUserData {
     int64 user_id = 1;
     string username = 2;
-    optional string avatar_id = 3;
+    optional string avatar_url = 3;
 }
 
-message Profiles {
-    repeated Profile profiles = 1;
+message BasicUsersData {
+    repeated BasicUserData users = 1;
 }
 
 message UserId {
     int64 user_id = 1;
 }
 
-message FullProfileReq {
+message GetFullUserReq {
     int64 user_id = 1;
     bool with_email = 2;
 }
 
-message FullProfile {
+message FullUserData {
     int64 user_id = 1;
     string username = 2;
-    optional string avatar_id = 3;
-    optional string banner_id = 4;
+    optional string avatar_url = 3;
+    optional string banner_url = 4;
     optional string first_name = 5;
     optional string last_name = 6;
     optional string bio = 7;
@@ -65,7 +65,7 @@ message CreateUserReq {
     optional string last_name = 5;
 }
 
-message UpdateProfileReq {
+message UpdateUserReq {
     int64 user_id = 1;
     string username = 2;
     string email = 3;
@@ -86,7 +86,7 @@ message NotifyUploadImageReq {
     string image_id = 2;
 }
 
-message UploadImageRes {
+message UploadImageData {
     string upload_url = 1;
     string image_id = 2;
 }

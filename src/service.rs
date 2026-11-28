@@ -4,12 +4,12 @@ use crate::{
     asset_storage::AssetStorage,
     database::{
         IdentityDb,
-        user_manager::{CreateUserData, UpdateProfileData, UserManager},
+        users::{self, CreateUserData, UpdateUserData, UsersDb},
     },
     service::identity::{
-        CreateUserReq, Empty, FullProfile, FullProfileReq, NotifyUploadImageReq, Profile, Profiles,
-        RemoveImageReq, UpdatePasswordReq, UpdateProfileReq, UploadImageReq, UploadImageRes,
-        UserId, UserIds, VerifyPasswordReq, identity_server::Identity,
+        BasicUserData, BasicUsersData, CreateUserReq, Empty, FullUserData, GetFullUserReq,
+        NotifyUploadImageReq, RemoveImageReq, UpdatePasswordReq, UpdateUserReq, UploadImageData,
+        UploadImageReq, UserId, UserIds, VerifyPasswordReq, identity_server::Identity,
     },
     util,
 };
@@ -29,71 +29,77 @@ impl IdentityService {
     pub fn new(db: IdentityDb, asset_storage: Arc<AssetStorage>) -> Self {
         IdentityService { db, asset_storage }
     }
+
+    fn to_basic_user_data(&self, user: users::BasicUserData) -> BasicUserData {
+        BasicUserData {
+            user_id: user.user_id,
+            username: user.username,
+            avatar_url: user
+                .avatar_id
+                .map(|v| self.asset_storage.prepare_asset_url(&v)),
+        }
+    }
+
+    fn to_full_user_data(&self, user: users::FullUserData) -> FullUserData {
+        FullUserData {
+            user_id: user.user_id,
+            username: user.username,
+            email: user.email,
+            avatar_url: user
+                .avatar_id
+                .map(|v| self.asset_storage.prepare_asset_url(&v)),
+            banner_url: user
+                .banner_id
+                .map(|v| self.asset_storage.prepare_asset_url(&v)),
+            first_name: user.first_name,
+            last_name: user.last_name,
+            bio: user.bio,
+            country: user.country,
+            city: user.city,
+            created_at: user.created_at.unwrap(),
+        }
+    }
 }
 
 #[tonic::async_trait]
 impl Identity for IdentityService {
-    async fn get_profiles(&self, req: Request<UserIds>) -> Result<Response<Profiles>, Status> {
-        let req = req.into_inner();
-        let profiles = self.db.get_profiles(&req.user_ids).await;
-        let profiles = match profiles {
-            Ok(v) => v
-                .into_iter()
-                .map(|p| Profile {
-                    user_id: p.user_id,
-                    username: p.username,
-                    avatar_id: p.avatar_id.map(|v| self.asset_storage.prepare_asset_id(&v)),
-                })
-                .collect(),
-            Err(e) => return Err(Status::from_error(Box::new(e))),
-        };
-
-        Ok(Response::new(Profiles { profiles }))
-    }
-
-    async fn get_full_profile(
+    async fn get_basic_users(
         &self,
-        req: Request<FullProfileReq>,
-    ) -> Result<Response<FullProfile>, Status> {
+        req: Request<UserIds>,
+    ) -> Result<Response<BasicUsersData>, Status> {
         let req = req.into_inner();
-        let profile = self.db.get_full_profile(req.user_id, req.with_email).await;
-        let profile = match profile {
-            Ok(res) => FullProfile {
-                user_id: res.user_id,
-                username: res.username,
-                email: res.email,
-                avatar_id: res
-                    .avatar_id
-                    .map(|v| self.asset_storage.prepare_asset_id(&v)),
-                banner_id: res
-                    .banner_id
-                    .map(|v| self.asset_storage.prepare_asset_id(&v)),
-                first_name: res.first_name,
-                last_name: res.last_name,
-                bio: res.bio,
-                country: res.country,
-                city: res.city,
-                created_at: res.created_at.unwrap(),
-            },
+        let users = match self.db.get_basic_users(&req.user_ids).await {
+            Ok(v) => v.into_iter().map(|v| self.to_basic_user_data(v)).collect(),
             Err(e) => return Err(Status::from_error(Box::new(e))),
         };
 
-        Ok(Response::new(profile))
+        Ok(Response::new(BasicUsersData { users }))
     }
 
-    async fn get_basic_profile(&self, req: Request<UserId>) -> Result<Response<Profile>, Status> {
+    async fn get_full_user(
+        &self,
+        req: Request<GetFullUserReq>,
+    ) -> Result<Response<FullUserData>, Status> {
         let req = req.into_inner();
-        let profile = self.db.get_basic_profile(req.user_id).await;
-        let profile = match profile {
-            Ok(v) => Profile {
-                user_id: v.user_id,
-                username: v.username,
-                avatar_id: v.avatar_id.map(|v| self.asset_storage.prepare_asset_id(&v)),
-            },
+        let user = match self.db.get_full_user(req.user_id, req.with_email).await {
+            Ok(v) => self.to_full_user_data(v),
             Err(e) => return Err(Status::from_error(Box::new(e))),
         };
 
-        Ok(Response::new(profile))
+        Ok(Response::new(user))
+    }
+
+    async fn get_basic_user(
+        &self,
+        req: Request<UserId>,
+    ) -> Result<Response<BasicUserData>, Status> {
+        let req = req.into_inner();
+        let user = match self.db.get_basic_user(req.user_id).await {
+            Ok(v) => self.to_basic_user_data(v),
+            Err(e) => return Err(Status::from_error(Box::new(e))),
+        };
+
+        Ok(Response::new(user))
     }
 
     async fn create_user(&self, req: Request<CreateUserReq>) -> Result<Response<UserId>, Status> {
@@ -132,13 +138,10 @@ impl Identity for IdentityService {
         }
     }
 
-    async fn update_profile(
-        &self,
-        req: Request<UpdateProfileReq>,
-    ) -> Result<Response<Empty>, Status> {
+    async fn update_user(&self, req: Request<UpdateUserReq>) -> Result<Response<Empty>, Status> {
         let req = req.into_inner();
 
-        let profile_data = UpdateProfileData {
+        let data = UpdateUserData {
             username: req.username,
             email: req.email,
             first_name: req.first_name,
@@ -147,7 +150,7 @@ impl Identity for IdentityService {
             country: req.country,
             city: req.city,
         };
-        let res = self.db.update_profile(req.user_id, &profile_data).await;
+        let res = self.db.update_user(req.user_id, &data).await;
 
         match res {
             Ok(_) => Ok(Response::new(Empty {})),
@@ -165,7 +168,7 @@ impl Identity for IdentityService {
     async fn request_upload_image(
         &self,
         req: Request<UploadImageReq>,
-    ) -> Result<Response<UploadImageRes>, Status> {
+    ) -> Result<Response<UploadImageData>, Status> {
         let req = req.into_inner();
 
         let (upload_url, image_id) = self
@@ -174,7 +177,7 @@ impl Identity for IdentityService {
             .await
             .map_err(|_| Status::internal("failed to get upload url"))?;
 
-        Ok(Response::new(UploadImageRes {
+        Ok(Response::new(UploadImageData {
             upload_url,
             image_id,
         }))

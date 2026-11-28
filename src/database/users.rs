@@ -2,13 +2,13 @@ use sqlx::Result;
 
 use crate::{database::IdentityDb, util};
 
-pub trait UserManager {
-    async fn get_profiles(&self, user_ids: &[i64]) -> Result<Vec<Profile>>;
-    async fn get_basic_profile(&self, user_id: i64) -> Result<Profile>;
-    async fn get_full_profile(&self, user_id: i64, with_email: bool) -> Result<FullProfile>;
+pub trait UsersDb {
+    async fn get_basic_users(&self, user_ids: &[i64]) -> Result<Vec<BasicUserData>>;
+    async fn get_basic_user(&self, user_id: i64) -> Result<BasicUserData>;
+    async fn get_full_user(&self, user_id: i64, with_email: bool) -> Result<FullUserData>;
     async fn create_user(&self, data: &CreateUserData) -> anyhow::Result<i64>;
     async fn delete_user(&self, user_id: i64) -> Result<()>;
-    async fn update_profile(&self, user_id: i64, data: &UpdateProfileData) -> Result<()>;
+    async fn update_user(&self, user_id: i64, data: &UpdateUserData) -> Result<()>;
     async fn update_avatar(&self, user_id: i64, id: Option<&str>) -> Result<Option<String>>;
     async fn update_banner(&self, user_id: i64, id: Option<&str>) -> Result<Option<String>>;
     async fn update_password(
@@ -20,7 +20,7 @@ pub trait UserManager {
     async fn verify_password(&self, username: &str, password: &str) -> anyhow::Result<i64>;
 }
 
-impl UserManager for IdentityDb {
+impl UsersDb for IdentityDb {
     async fn create_user(&self, data: &CreateUserData) -> anyhow::Result<i64> {
         let password_hash = util::password::hash_password(&data.password)?;
         let id = sqlx::query_scalar!(
@@ -129,9 +129,9 @@ impl UserManager for IdentityDb {
         Ok(old_url)
     }
 
-    async fn get_profiles(&self, user_ids: &[i64]) -> Result<Vec<Profile>> {
-        let profiles: Vec<Profile> = sqlx::query_as!(
-            Profile,
+    async fn get_basic_users(&self, user_ids: &[i64]) -> Result<Vec<BasicUserData>> {
+        let users: Vec<BasicUserData> = sqlx::query_as!(
+            BasicUserData,
             r"
             SELECT
                 id user_id,
@@ -144,12 +144,12 @@ impl UserManager for IdentityDb {
         .fetch_all(&self.pool)
         .await?;
 
-        Ok(profiles)
+        Ok(users)
     }
 
-    async fn get_full_profile(&self, user_id: i64, with_email: bool) -> Result<FullProfile> {
-        let profile = sqlx::query_as!(
-            FullProfile,
+    async fn get_full_user(&self, user_id: i64, with_email: bool) -> Result<FullUserData> {
+        let user = sqlx::query_as!(
+            FullUserData,
             r"
             SELECT
                 id user_id,
@@ -174,12 +174,12 @@ impl UserManager for IdentityDb {
         .fetch_one(&self.pool)
         .await?;
 
-        Ok(profile)
+        Ok(user)
     }
 
-    async fn get_basic_profile(&self, user_id: i64) -> Result<Profile> {
-        let profile = sqlx::query_as!(
-            Profile,
+    async fn get_basic_user(&self, user_id: i64) -> Result<BasicUserData> {
+        let user = sqlx::query_as!(
+            BasicUserData,
             r"
             SELECT
                 id user_id,
@@ -192,10 +192,10 @@ impl UserManager for IdentityDb {
         .fetch_one(&self.pool)
         .await?;
 
-        Ok(profile)
+        Ok(user)
     }
 
-    async fn update_profile(&self, user_id: i64, data: &UpdateProfileData) -> Result<()> {
+    async fn update_user(&self, user_id: i64, data: &UpdateUserData) -> Result<()> {
         sqlx::query!(
             r"
             UPDATE users
@@ -246,13 +246,13 @@ impl UserManager for IdentityDb {
     }
 }
 
-pub struct Profile {
+pub struct BasicUserData {
     pub user_id: i64,
     pub username: String,
     pub avatar_id: Option<String>,
 }
 
-pub struct FullProfile {
+pub struct FullUserData {
     pub user_id: i64,
     pub username: String,
     pub email: Option<String>,
@@ -266,7 +266,7 @@ pub struct FullProfile {
     pub created_at: Option<i64>,
 }
 
-pub struct UpdateProfileData {
+pub struct UpdateUserData {
     pub username: String,
     pub email: String,
     pub first_name: Option<String>,
