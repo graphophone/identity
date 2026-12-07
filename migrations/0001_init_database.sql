@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 CREATE TABLE IF NOT EXISTS users (
     id BIGSERIAL PRIMARY KEY,
     username VARCHAR(24) UNIQUE NOT NULL,
@@ -12,3 +14,6 @@ CREATE TABLE IF NOT EXISTS users (
     banner_id TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX idx_users_username_trgm
+ON users USING GIN (username gin_trgm_ops);

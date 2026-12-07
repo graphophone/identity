@@ -18,6 +18,12 @@ pub trait UsersDb {
         new_password: &str,
     ) -> sqlx::Result<()>;
     async fn verify_password(&self, username: &str, password: &str) -> anyhow::Result<i64>;
+    async fn search_users(
+        &self,
+        search_token: &str,
+        limit: i64,
+        last_id: Option<i64>,
+    ) -> Result<Vec<UserSearchData>>;
 }
 
 impl UsersDb for IdentityDb {
@@ -244,6 +250,61 @@ impl UsersDb for IdentityDb {
 
         Ok(id)
     }
+
+    async fn search_users(
+        &self,
+        search_token: &str,
+        limit: i64,
+        last_id: Option<i64>,
+    ) -> Result<Vec<UserSearchData>> {
+        let records = sqlx::query!(
+            r#"
+            WITH ranked AS (
+                SELECT
+                    U.id,
+                    ROW_NUMBER() OVER (
+                        ORDER BY
+                            word_similarity($1, U.username) DESC,
+                            similarity($1, U.username) DESC,
+                            U.id DESC
+                    ) ranking_id
+                FROM users U
+                WHERE $1 <% U.username
+            ), page AS (
+                SELECT R.id, R.ranking_id
+                FROM ranked R
+                WHERE R.ranking_id > $3
+                ORDER BY R.ranking_id
+                LIMIT $2
+            )
+            SELECT
+                P.ranking_id "ranking_id!",
+                U.id user_id,
+                U.username,
+                U.avatar_id
+            FROM page P
+            JOIN users U
+            ON U.id = P.id
+            ORDER BY P.ranking_id;"#,
+            search_token,
+            limit,
+            last_id.unwrap_or(i64::MIN),
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(records
+            .into_iter()
+            .map(|record| UserSearchData {
+                ranking_id: record.ranking_id,
+                user: BasicUserData {
+                    user_id: record.user_id,
+                    username: record.username,
+                    avatar_id: record.avatar_id,
+                },
+            })
+            .collect())
+    }
 }
 
 pub struct BasicUserData {
@@ -282,4 +343,9 @@ pub struct CreateUserData {
     pub password: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
+}
+
+pub struct UserSearchData {
+    pub ranking_id: i64,
+    pub user: BasicUserData,
 }

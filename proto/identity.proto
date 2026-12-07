@@ -3,19 +3,32 @@ syntax = "proto3";
 package identity;
 
 service Identity {
-    rpc GetBasicUsers(UserIds) returns (BasicUsersData) {}
-    rpc GetBasicUser(UserId) returns (BasicUserData) {}
-    rpc GetFullUser(GetFullUserReq) returns (FullUserData) {}
-    rpc CreateUser(CreateUserReq) returns (UserId) {}
-    rpc DeleteUser(UserId) returns (Empty) {}
-    rpc UpdateUser(UpdateUserReq) returns (Empty) {}
-    rpc RequestUploadImage(UploadImageReq) returns (UploadImageData) {}
-    rpc NotifyUploadAvatar(NotifyUploadImageReq) returns (Empty) {}
-    rpc RemoveAvatar(RemoveImageReq) returns (Empty) {}
-    rpc NotifyUploadBanner(NotifyUploadImageReq) returns (Empty) {}
-    rpc RemoveBanner(RemoveImageReq) returns (Empty) {}
-    rpc UpdatePassword(UpdatePasswordReq) returns (Empty) {}
-    rpc VerifyPassword(VerifyPasswordReq) returns (UserId) {}
+    rpc GetBasicUsers(UserIds) returns (BasicUsersData);
+    rpc GetBasicUser(UserId) returns (BasicUserData);
+    rpc GetFullUser(GetFullUserReq) returns (FullUserData);
+    rpc CreateUser(CreateUserReq) returns (UserId);
+    rpc DeleteUser(UserId) returns (Empty);
+    rpc UpdateUser(UpdateUserReq) returns (Empty);
+    rpc RequestUploadImage(UploadImageReq) returns (UploadImageData);
+    rpc NotifyUploadAvatar(NotifyUploadImageReq) returns (Empty);
+    rpc RemoveAvatar(RemoveImageReq) returns (Empty);
+    rpc NotifyUploadBanner(NotifyUploadImageReq) returns (Empty);
+    rpc RemoveBanner(RemoveImageReq) returns (Empty);
+    rpc UpdatePassword(UpdatePasswordReq) returns (Empty);
+    rpc VerifyPassword(VerifyPasswordReq) returns (UserId);
+
+    rpc SearchUsers(SearchUsersReq) returns (SearchUsersPage);
+}
+
+message SearchUsersPage {
+    int64 last_id = 1;
+    repeated BasicUserData users = 2;
+}
+
+message SearchUsersReq {
+    string search_token = 1;
+    int64 limit = 3;
+    optional int64 last_id = 2;
 }
 
 message Empty {}

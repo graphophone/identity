@@ -8,8 +8,9 @@ use crate::{
     },
     service::identity::{
         BasicUserData, BasicUsersData, CreateUserReq, Empty, FullUserData, GetFullUserReq,
-        NotifyUploadImageReq, RemoveImageReq, UpdatePasswordReq, UpdateUserReq, UploadImageData,
-        UploadImageReq, UserId, UserIds, VerifyPasswordReq, identity_server::Identity,
+        NotifyUploadImageReq, RemoveImageReq, SearchUsersPage, SearchUsersReq, UpdatePasswordReq,
+        UpdateUserReq, UploadImageData, UploadImageReq, UserId, UserIds, VerifyPasswordReq,
+        identity_server::Identity,
     },
     util,
 };
@@ -276,5 +277,33 @@ impl Identity for IdentityService {
             .map_err(|e| Status::from_error(e.into()))?;
 
         Ok(Response::new(UserId { user_id }))
+    }
+
+    async fn search_users(
+        &self,
+        req: Request<SearchUsersReq>,
+    ) -> Result<Response<SearchUsersPage>, Status> {
+        let req = req.into_inner();
+
+        let users = self
+            .db
+            .search_users(&req.search_token, req.limit, req.last_id)
+            .await
+            .map_err(|_| Status::internal("failed to search users"))?;
+
+        let last_id = users.last().map(|v| v.ranking_id).unwrap_or(i64::MAX);
+        let users = users
+            .into_iter()
+            .map(|item| BasicUserData {
+                user_id: item.user.user_id,
+                username: item.user.username,
+                avatar_url: item
+                    .user
+                    .avatar_id
+                    .map(|v| self.asset_storage.prepare_asset_url(&v)),
+            })
+            .collect();
+
+        Ok(Response::new(SearchUsersPage { last_id, users }))
     }
 }
