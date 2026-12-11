@@ -291,7 +291,10 @@ impl Identity for IdentityService {
             .await
             .map_err(|_| Status::internal("failed to search users"))?;
 
-        let last_id = users.last().map(|v| v.ranking_id).unwrap_or(i64::MAX);
+        let last_id = users
+            .last()
+            .filter(|_| users.len() as i64 >= req.limit)
+            .map(|v| v.ranking_id);
         let users = users
             .into_iter()
             .map(|item| BasicUserData {

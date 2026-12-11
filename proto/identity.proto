@@ -21,7 +21,7 @@ service Identity {
 }
 
 message SearchUsersPage {
-    int64 last_id = 1;
+    optional int64 last_id = 1;
     repeated BasicUserData users = 2;
 }
 
