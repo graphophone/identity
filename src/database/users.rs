@@ -28,7 +28,7 @@ pub trait UsersDb {
 
 impl UsersDb for IdentityDb {
     async fn create_user(&self, data: &CreateUserData) -> anyhow::Result<i64> {
-        let password_hash = util::password::hash_password(&data.password)?;
+        let password_hash = util::password::hash_password(&data.password).await?;
         let id = sqlx::query_scalar!(
             r"
             INSERT INTO users (
@@ -81,13 +81,15 @@ impl UsersDb for IdentityDb {
         .await?;
 
         let is_valid = util::password::verify_password(old_password, &password_hash)
+            .await
             .map_err(|_| sqlx::Error::InvalidArgument("invalid hash".to_string()))?;
         if !is_valid {
             return Err(sqlx::Error::InvalidArgument("invalid hash".to_string()));
         }
 
-        let password_hash =
-            util::password::hash_password(new_password).map_err(|_| sqlx::Error::WorkerCrashed)?;
+        let password_hash = util::password::hash_password(new_password)
+            .await
+            .map_err(|_| sqlx::Error::WorkerCrashed)?;
         sqlx::query!(
             r"
             UPDATE users
@@ -242,8 +244,7 @@ impl UsersDb for IdentityDb {
         .map_err(anyhow::Error::from)?;
 
         let (id, password_hash) = (res.id, res.password_hash);
-        let is_valid = util::password::verify_password(password, &password_hash)
-            .map_err(anyhow::Error::from)?;
+        let is_valid = util::password::verify_password(password, &password_hash).await?;
         if !is_valid {
             anyhow::bail!("invalid password");
         }
