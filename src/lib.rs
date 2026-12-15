@@ -17,7 +17,11 @@ mod util;
 
 pub async fn run(conf: config::Config) -> anyhow::Result<()> {
     tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::DEBUG)
+        .with_max_level(if cfg!(debug_assertions) {
+            tracing::Level::DEBUG
+        } else {
+            tracing::Level::INFO
+        })
         .init();
 
     let addr = "0.0.0.0:8080".parse()?;

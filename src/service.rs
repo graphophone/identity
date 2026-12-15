@@ -26,6 +26,24 @@ pub struct IdentityService {
     asset_storage: Arc<AssetStorage>,
 }
 
+fn check_upload_owner(image_id: &str, user_id: i64) -> Result<(), Status> {
+    let owner_id = image_id.split("/").next().map(|v| v.parse::<i64>());
+    let owner_id = match owner_id {
+        Some(v) => {
+            if let Ok(id) = v {
+                id
+            } else {
+                return Err(Status::invalid_argument("invalid arg"));
+            }
+        }
+        None => return Err(Status::invalid_argument("invalid arg")),
+    };
+    if user_id != owner_id {
+        return Err(Status::unauthenticated("not owner"));
+    }
+    Ok(())
+}
+
 impl IdentityService {
     pub fn new(db: IdentityDb, asset_storage: Arc<AssetStorage>) -> Self {
         IdentityService { db, asset_storage }
@@ -174,7 +192,7 @@ impl Identity for IdentityService {
 
         let (upload_url, image_id) = self
             .asset_storage
-            .get_upload_url(&req.mime_type)
+            .get_upload_url(&req.mime_type, req.user_id)
             .await
             .map_err(|_| Status::internal("failed to get upload url"))?;
 
@@ -189,6 +207,7 @@ impl Identity for IdentityService {
         req: Request<NotifyUploadImageReq>,
     ) -> Result<Response<Empty>, Status> {
         let req = req.into_inner();
+        check_upload_owner(&req.image_id, req.user_id)?;
 
         let old_id = self
             .db
@@ -218,6 +237,7 @@ impl Identity for IdentityService {
         req: Request<NotifyUploadImageReq>,
     ) -> Result<Response<Empty>, Status> {
         let req = req.into_inner();
+        check_upload_owner(&req.image_id, req.user_id)?;
 
         let old_id = self
             .db
