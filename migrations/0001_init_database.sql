@@ -17,3 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE INDEX idx_users_username_trgm
 ON users USING GIN (username gin_trgm_ops);
+
+CREATE TABLE IF NOT EXISTS admins (
+    email TEXT PRIMARY KEY,
+    password_hash TEXT NOT NULL
+);

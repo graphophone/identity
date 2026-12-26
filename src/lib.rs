@@ -5,7 +5,10 @@ use tower_http::trace::TraceLayer;
 
 use crate::{
     asset_storage::AssetStorage,
-    database::IdentityDb,
+    database::{
+        IdentityDb,
+        admins::{AdminData, AdminsDb},
+    },
     service::{IdentityService, identity::identity_server::IdentityServer},
 };
 
@@ -29,6 +32,18 @@ pub async fn run(conf: config::Config) -> anyhow::Result<()> {
     let identity_db = IdentityDb::build(&conf.postgres)
         .await
         .expect("failed to connect to database");
+    let admins: Vec<AdminData> = conf
+        .admins
+        .into_iter()
+        .map(|v| AdminData {
+            email: v.email,
+            password: v.password,
+        })
+        .collect();
+    identity_db
+        .sync_admins(&admins)
+        .await
+        .expect("failed to sync admins");
     let asset_storage = AssetStorage::build(conf.rustfs.assets_bucket.clone(), &conf.rustfs)
         .await
         .expect("failed to connect to avatar storage");

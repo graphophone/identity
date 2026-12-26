@@ -141,6 +141,9 @@ impl Identity for IdentityService {
                 {
                     return Err(Status::already_exists("Conflict"));
                 }
+                if let Some(sqlx::Error::InvalidArgument(_)) = e.downcast_ref::<sqlx::Error>() {
+                    return Err(Status::already_exists("Conflict"));
+                }
                 return Err(Status::from_error(e.into()));
             }
         };
@@ -177,6 +180,9 @@ impl Identity for IdentityService {
                 if let Some(de) = e.as_database_error()
                     && de.is_unique_violation()
                 {
+                    return Err(Status::already_exists("Conflict"));
+                }
+                if let sqlx::Error::InvalidArgument(_) = e {
                     return Err(Status::already_exists("Conflict"));
                 }
                 Err(Status::from_error(Box::new(e)))

@@ -1,6 +1,9 @@
 use sqlx::Result;
 
-use crate::{database::IdentityDb, util};
+use crate::{
+    database::{IdentityDb, admins::AdminsDb},
+    util,
+};
 
 pub trait UsersDb {
     async fn get_basic_users(&self, user_ids: &[i64]) -> Result<Vec<BasicUserData>>;
@@ -29,6 +32,10 @@ pub trait UsersDb {
 impl UsersDb for IdentityDb {
     async fn create_user(&self, data: &CreateUserData) -> anyhow::Result<i64> {
         let password_hash = util::password::hash_password(&data.password).await?;
+
+        let mut tx = self.pool.begin().await?;
+        Self::check_email_available_with_transaction(&mut *tx, &data.email).await?;
+
         let id = sqlx::query_scalar!(
             r"
             INSERT INTO users (
@@ -46,8 +53,10 @@ impl UsersDb for IdentityDb {
             data.first_name,
             data.last_name,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await?;
+
+        tx.commit().await?;
         Ok(id)
     }
 
@@ -204,6 +213,9 @@ impl UsersDb for IdentityDb {
     }
 
     async fn update_user(&self, user_id: i64, data: &UpdateUserData) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        Self::check_email_available_with_transaction(&mut *tx, &data.email).await?;
+
         sqlx::query!(
             r"
             UPDATE users
@@ -225,9 +237,10 @@ impl UsersDb for IdentityDb {
             data.country,
             data.city,
         )
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await?;
 
+        tx.commit().await?;
         Ok(())
     }
 
