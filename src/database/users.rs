@@ -17,7 +17,7 @@ pub trait UsersDb {
         old_password: &str,
         new_password: &str,
     ) -> sqlx::Result<()>;
-    async fn verify_password(&self, username: &str, password: &str) -> anyhow::Result<i64>;
+    async fn verify_password(&self, login: &str, password: &str) -> anyhow::Result<i64>;
     async fn search_users(
         &self,
         search_token: &str,
@@ -38,7 +38,7 @@ impl UsersDb for IdentityDb {
                 first_name,
                 last_name
             )
-            VALUES ($1, $2, $3, $4, $5)
+            VALUES ($1, LOWER($2), $3, $4, $5)
             RETURNING id;",
             data.username,
             data.email,
@@ -212,7 +212,7 @@ impl UsersDb for IdentityDb {
                 first_name = $3,
                 last_name = $4,
                 bio = $5,
-                email = $6,
+                email = LOWER($6),
                 country = $7,
                 city = $8
             WHERE id = $1",
@@ -231,13 +231,13 @@ impl UsersDb for IdentityDb {
         Ok(())
     }
 
-    async fn verify_password(&self, username: &str, password: &str) -> anyhow::Result<i64> {
+    async fn verify_password(&self, login: &str, password: &str) -> anyhow::Result<i64> {
         let res = sqlx::query!(
             r"
             SELECT id, password_hash
             FROM users
-            WHERE username = $1;",
-            username
+            WHERE username = $1 OR email = LOWER($1);",
+            login
         )
         .fetch_one(&self.pool)
         .await
