@@ -8,6 +8,8 @@ pub trait AdminsDb {
         tx: &mut PgConnection,
         email: &str,
     ) -> Result<()>;
+    async fn verify_admin_password(&self, email: &str, password: &str) -> anyhow::Result<String>;
+    async fn check_admin(&self, email: &str) -> Result<()>;
 }
 
 impl AdminsDb for IdentityDb {
@@ -84,6 +86,38 @@ impl AdminsDb for IdentityDb {
             ));
         }
 
+        Ok(())
+    }
+
+    async fn verify_admin_password(&self, email: &str, password: &str) -> anyhow::Result<String> {
+        let res = sqlx::query!(
+            r"
+            SELECT email, password_hash
+            FROM admins
+            WHERE email = LOWER($1);",
+            email
+        )
+        .fetch_one(&self.pool)
+        .await?;
+
+        let is_valid = util::password::verify_password(password, &res.password_hash).await?;
+        if !is_valid {
+            anyhow::bail!("invalid password");
+        }
+
+        Ok(res.email)
+    }
+
+    async fn check_admin(&self, email: &str) -> Result<()> {
+        sqlx::query!(
+            r"
+            SELECT email
+            FROM admins
+            WHERE email = $1;",
+            email
+        )
+        .fetch_one(&self.pool)
+        .await?;
         Ok(())
     }
 }

@@ -4,13 +4,14 @@ use crate::{
     asset_storage::AssetStorage,
     database::{
         IdentityDb,
+        admins::AdminsDb,
         users::{self, CreateUserData, UpdateUserData, UsersDb},
     },
     service::identity::{
-        BasicUserData, BasicUsersData, CreateUserReq, Empty, FullUserData, GetFullUserReq,
-        NotifyUploadImageReq, RemoveImageReq, SearchUsersPage, SearchUsersReq, UpdatePasswordReq,
-        UpdateUserReq, UploadImageData, UploadImageReq, UserId, UserIds, VerifyPasswordReq,
-        identity_server::Identity,
+        AdminEmail, BasicUserData, BasicUsersData, CreateUserReq, Empty, FullUserData,
+        GetFullUserReq, NotifyUploadImageReq, RemoveImageReq, SearchUsersPage, SearchUsersReq,
+        UpdatePasswordReq, UpdateUserReq, UploadImageData, UploadImageReq, UserId, UserIds,
+        VerifiedAccount, VerifyPasswordReq, identity_server::Identity, verified_account::Account,
     },
     util,
 };
@@ -293,16 +294,34 @@ impl Identity for IdentityService {
     async fn verify_password(
         &self,
         req: Request<VerifyPasswordReq>,
-    ) -> Result<Response<UserId>, Status> {
+    ) -> Result<Response<VerifiedAccount>, Status> {
         let req = req.into_inner();
 
-        let user_id = self
-            .db
-            .verify_password(&req.login, &req.password)
-            .await
-            .map_err(|e| Status::from_error(e.into()))?;
+        let account = match self.db.verify_password(&req.login, &req.password).await {
+            Ok(user_id) => Account::UserId(user_id),
+            Err(_) => {
+                let admin_email = self
+                    .db
+                    .verify_admin_password(&req.login, &req.password)
+                    .await
+                    .map_err(|e| Status::from_error(e.into()))?;
+                Account::AdminEmail(admin_email)
+            }
+        };
 
-        Ok(Response::new(UserId { user_id }))
+        Ok(Response::new(VerifiedAccount {
+            account: Some(account),
+        }))
+    }
+
+    async fn check_admin(&self, req: Request<AdminEmail>) -> Result<Response<Empty>, Status> {
+        let req = req.into_inner();
+
+        match self.db.check_admin(&req.email).await {
+            Ok(_) => Ok(Response::new(Empty {})),
+            Err(sqlx::Error::RowNotFound) => Err(Status::not_found("admin not found")),
+            Err(e) => Err(Status::from_error(Box::new(e))),
+        }
     }
 
     async fn search_users(
