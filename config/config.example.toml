@@ -13,6 +13,10 @@ deployed_url = "http://localhost:9000"
 region = "eu-west-1"
 assets_bucket = "assets"
 
+[rabbitmq]
+addr = "amqp://admin:secure_password@rabbitmq:5672"
+deletions_exchange = "deletions"
+
 [[admins]]
 email = "admin@example.com"
 password = "Admin_pass1"

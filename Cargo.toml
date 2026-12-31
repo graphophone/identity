@@ -24,6 +24,8 @@ tonic-prost = "0.14"
 tower-http = { version = "0.7.1", features = ["trace"] }
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
+lapin = "4.12.3"
+serde_json = "1.0.154"
 
 [build-dependencies]
 tonic-prost-build = "0.14"

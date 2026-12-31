@@ -7,6 +7,7 @@ use crate::{
         admins::AdminsDb,
         users::{self, CreateUserData, UpdateUserData, UsersDb},
     },
+    message_queue::{DeletionMessage, DeletionsPublisher},
     service::identity::{
         AdminEmail, BasicUserData, BasicUsersData, CreateUserReq, Empty, FullUserData,
         GetFullUserReq, NotifyUploadImageReq, RemoveImageReq, SearchUsersPage, SearchUsersReq,
@@ -25,6 +26,7 @@ use tonic::{Request, Response, Status};
 pub struct IdentityService {
     db: IdentityDb,
     asset_storage: Arc<AssetStorage>,
+    deletions_publisher: DeletionsPublisher,
 }
 
 fn check_upload_owner(image_id: &str, user_id: i64) -> Result<(), Status> {
@@ -46,8 +48,16 @@ fn check_upload_owner(image_id: &str, user_id: i64) -> Result<(), Status> {
 }
 
 impl IdentityService {
-    pub fn new(db: IdentityDb, asset_storage: Arc<AssetStorage>) -> Self {
-        IdentityService { db, asset_storage }
+    pub fn new(
+        db: IdentityDb,
+        asset_storage: Arc<AssetStorage>,
+        deletions_publisher: DeletionsPublisher,
+    ) -> Self {
+        IdentityService {
+            db,
+            asset_storage,
+            deletions_publisher,
+        }
     }
 
     fn to_basic_user_data(&self, user: users::BasicUserData) -> BasicUserData {
@@ -154,6 +164,12 @@ impl Identity for IdentityService {
 
     async fn delete_user(&self, req: Request<UserId>) -> Result<Response<Empty>, Status> {
         let req = req.into_inner();
+
+        self.deletions_publisher
+            .send_deletion(DeletionMessage::User(req.user_id))
+            .await
+            .map_err(|_| Status::internal("failed to send user deletion"))?;
+
         let res = self.db.delete_user(req.user_id).await;
         match res {
             Ok(_) => Ok(Response::new(Empty {})),

@@ -6,6 +6,7 @@ use serde::Deserialize;
 pub struct Config {
     pub postgres: PostgresConfig,
     pub rustfs: RustfsConfig,
+    pub rabbitmq: RabbitmqConfig,
     pub admins: Vec<AdminConfig>,
 }
 
@@ -33,6 +34,12 @@ pub struct RustfsConfig {
     pub deployed_url: String,
     pub region: String,
     pub assets_bucket: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RabbitmqConfig {
+    pub addr: String,
+    pub deletions_exchange: String,
 }
 
 #[derive(Debug, Deserialize)]

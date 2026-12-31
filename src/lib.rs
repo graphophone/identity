@@ -9,12 +9,14 @@ use crate::{
         IdentityDb,
         admins::{AdminData, AdminsDb},
     },
+    message_queue::DeletionsPublisher,
     service::{IdentityService, identity::identity_server::IdentityServer},
 };
 
 mod asset_storage;
 pub mod config;
 mod database;
+mod message_queue;
 mod service;
 mod util;
 
@@ -28,6 +30,17 @@ pub async fn run(conf: config::Config) -> anyhow::Result<()> {
         .init();
 
     let addr = "0.0.0.0:8080".parse()?;
+
+    let rabbitmq_conn = lapin::Connection::connect(
+        &conf.rabbitmq.addr,
+        lapin::ConnectionProperties::default().enable_auto_recover(),
+    )
+    .await
+    .expect("failed to connect to rabbitmq");
+    let deletions_publisher =
+        DeletionsPublisher::build(&rabbitmq_conn, conf.rabbitmq.deletions_exchange.into())
+            .await
+            .expect("failed to build deletions publisher");
 
     let identity_db = IdentityDb::build(&conf.postgres)
         .await
@@ -48,7 +61,7 @@ pub async fn run(conf: config::Config) -> anyhow::Result<()> {
         .await
         .expect("failed to connect to avatar storage");
     let asset_storage = Arc::new(asset_storage);
-    let identity_service = IdentityService::new(identity_db, asset_storage);
+    let identity_service = IdentityService::new(identity_db, asset_storage, deletions_publisher);
 
     println!("starting identity service");
     Server::builder()
