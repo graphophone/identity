@@ -9,7 +9,7 @@ use crate::{
         IdentityDb,
         admins::{AdminData, AdminsDb},
     },
-    message_queue::DeletionsPublisher,
+    message_queue::{DeletionsPublisher, build_deletions_consumer, handle_deletions},
     service::{IdentityService, identity::identity_server::IdentityServer},
 };
 
@@ -37,10 +37,12 @@ pub async fn run(conf: config::Config) -> anyhow::Result<()> {
     )
     .await
     .expect("failed to connect to rabbitmq");
-    let deletions_publisher =
-        DeletionsPublisher::build(&rabbitmq_conn, conf.rabbitmq.deletions_exchange.into())
-            .await
-            .expect("failed to build deletions publisher");
+    let deletions_publisher = DeletionsPublisher::build(
+        &rabbitmq_conn,
+        conf.rabbitmq.deletions_exchange.clone().into(),
+    )
+    .await
+    .expect("failed to build deletions publisher");
 
     let identity_db = IdentityDb::build(&conf.postgres)
         .await
@@ -61,6 +63,21 @@ pub async fn run(conf: config::Config) -> anyhow::Result<()> {
         .await
         .expect("failed to connect to avatar storage");
     let asset_storage = Arc::new(asset_storage);
+    let identity_db = Arc::new(identity_db);
+
+    let deletions_consumer = build_deletions_consumer(
+        &rabbitmq_conn,
+        conf.rabbitmq.deletions_exchange.into(),
+        conf.rabbitmq.deletions_queue.into(),
+    )
+    .await
+    .expect("failed to build deletions consumer");
+    tokio::spawn(handle_deletions(
+        deletions_consumer,
+        Arc::clone(&identity_db),
+        Arc::clone(&asset_storage),
+    ));
+
     let identity_service = IdentityService::new(identity_db, asset_storage, deletions_publisher);
 
     println!("starting identity service");

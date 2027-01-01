@@ -16,6 +16,7 @@ assets_bucket = "assets"
 [rabbitmq]
 addr = "amqp://admin:secure_password@rabbitmq:5672"
 deletions_exchange = "deletions"
+deletions_queue = "identity_deletions"
 
 [[admins]]
 email = "admin@example.com"

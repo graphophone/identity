@@ -40,6 +40,7 @@ pub struct RustfsConfig {
 pub struct RabbitmqConfig {
     pub addr: String,
     pub deletions_exchange: String,
+    pub deletions_queue: String,
 }
 
 #[derive(Debug, Deserialize)]

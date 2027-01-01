@@ -10,6 +10,7 @@ pub trait UsersDb {
     async fn get_basic_user(&self, user_id: i64) -> Result<BasicUserData>;
     async fn get_full_user(&self, user_id: i64, with_email: bool) -> Result<FullUserData>;
     async fn create_user(&self, data: &CreateUserData) -> anyhow::Result<i64>;
+    async fn get_user_assets(&self, user_id: i64) -> Result<Option<UserAssetsData>>;
     async fn delete_user(&self, user_id: i64) -> Result<()>;
     async fn update_user(&self, user_id: i64, data: &UpdateUserData) -> Result<()>;
     async fn update_avatar(&self, user_id: i64, id: Option<&str>) -> Result<Option<String>>;
@@ -58,6 +59,19 @@ impl UsersDb for IdentityDb {
 
         tx.commit().await?;
         Ok(id)
+    }
+
+    async fn get_user_assets(&self, user_id: i64) -> Result<Option<UserAssetsData>> {
+        sqlx::query_as!(
+            UserAssetsData,
+            r"
+            SELECT avatar_id, banner_id
+            FROM users
+            WHERE id = $1;",
+            user_id
+        )
+        .fetch_optional(&self.pool)
+        .await
     }
 
     async fn delete_user(&self, user_id: i64) -> Result<()> {
@@ -339,6 +353,11 @@ pub struct FullUserData {
     pub country: Option<String>,
     pub city: Option<String>,
     pub created_at: Option<i64>,
+}
+
+pub struct UserAssetsData {
+    pub avatar_id: Option<String>,
+    pub banner_id: Option<String>,
 }
 
 pub struct UpdateUserData {

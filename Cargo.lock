@@ -2086,6 +2086,7 @@ dependencies = [
  "aws-config",
  "aws-sdk-s3",
  "bcrypt",
+ "futures-lite",
  "lapin",
  "prost",
  "serde",

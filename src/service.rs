@@ -24,7 +24,7 @@ pub mod identity {
 use tonic::{Request, Response, Status};
 
 pub struct IdentityService {
-    db: IdentityDb,
+    db: Arc<IdentityDb>,
     asset_storage: Arc<AssetStorage>,
     deletions_publisher: DeletionsPublisher,
 }
@@ -49,7 +49,7 @@ fn check_upload_owner(image_id: &str, user_id: i64) -> Result<(), Status> {
 
 impl IdentityService {
     pub fn new(
-        db: IdentityDb,
+        db: Arc<IdentityDb>,
         asset_storage: Arc<AssetStorage>,
         deletions_publisher: DeletionsPublisher,
     ) -> Self {
@@ -170,11 +170,7 @@ impl Identity for IdentityService {
             .await
             .map_err(|_| Status::internal("failed to send user deletion"))?;
 
-        let res = self.db.delete_user(req.user_id).await;
-        match res {
-            Ok(_) => Ok(Response::new(Empty {})),
-            Err(e) => Err(Status::from_error(Box::new(e))),
-        }
+        Ok(Response::new(Empty {}))
     }
 
     async fn update_user(&self, req: Request<UpdateUserReq>) -> Result<Response<Empty>, Status> {
