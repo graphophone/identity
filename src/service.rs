@@ -9,10 +9,10 @@ use crate::{
     },
     message_queue::{DeletionMessage, DeletionsPublisher},
     service::identity::{
-        AdminEmail, BasicUserData, BasicUsersData, CreateUserReq, Empty, FullUserData,
-        GetFullUserReq, NotifyUploadImageReq, RemoveImageReq, SearchUsersPage, SearchUsersReq,
-        UpdatePasswordReq, UpdateUserReq, UploadImageData, UploadImageReq, UserId, UserIds,
-        VerifiedAccount, VerifyPasswordReq, identity_server::Identity, verified_account::Account,
+        BasicUserData, BasicUsersData, CreateUserReq, Empty, FullUserData, GetFullUserReq,
+        NotifyUploadImageReq, RemoveImageReq, SearchUsersPage, SearchUsersReq, UpdatePasswordReq,
+        UpdateUserReq, UploadImageData, UploadImageReq, UserId, UserIds, VerifyPasswordReq,
+        account::Account, identity_server::Identity,
     },
     util,
 };
@@ -306,7 +306,7 @@ impl Identity for IdentityService {
     async fn verify_password(
         &self,
         req: Request<VerifyPasswordReq>,
-    ) -> Result<Response<VerifiedAccount>, Status> {
+    ) -> Result<Response<identity::Account>, Status> {
         let req = req.into_inner();
 
         let account = match self.db.verify_password(&req.login, &req.password).await {
@@ -321,19 +321,9 @@ impl Identity for IdentityService {
             }
         };
 
-        Ok(Response::new(VerifiedAccount {
+        Ok(Response::new(identity::Account {
             account: Some(account),
         }))
-    }
-
-    async fn check_admin(&self, req: Request<AdminEmail>) -> Result<Response<Empty>, Status> {
-        let req = req.into_inner();
-
-        match self.db.check_admin(&req.email).await {
-            Ok(_) => Ok(Response::new(Empty {})),
-            Err(sqlx::Error::RowNotFound) => Err(Status::not_found("admin not found")),
-            Err(e) => Err(Status::from_error(Box::new(e))),
-        }
     }
 
     async fn search_users(

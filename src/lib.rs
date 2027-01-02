@@ -9,7 +9,9 @@ use crate::{
         IdentityDb,
         admins::{AdminData, AdminsDb},
     },
-    message_queue::{DeletionsPublisher, build_deletions_consumer, handle_deletions},
+    message_queue::{
+        DeletionMessage, DeletionsPublisher, build_deletions_consumer, handle_deletions,
+    },
     service::{IdentityService, identity::identity_server::IdentityServer},
 };
 
@@ -55,6 +57,16 @@ pub async fn run(conf: config::Config) -> anyhow::Result<()> {
             password: v.password,
         })
         .collect();
+    let removed_admins = identity_db
+        .get_removed_admins(&admins)
+        .await
+        .expect("failed to get removed admins");
+    for email in removed_admins {
+        deletions_publisher
+            .send_deletion(DeletionMessage::Admin(email))
+            .await
+            .expect("failed to send admin deletion");
+    }
     identity_db
         .sync_admins(&admins)
         .await

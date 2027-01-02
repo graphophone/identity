@@ -15,8 +15,7 @@ service Identity {
     rpc NotifyUploadBanner(NotifyUploadImageReq) returns (Empty);
     rpc RemoveBanner(RemoveImageReq) returns (Empty);
     rpc UpdatePassword(UpdatePasswordReq) returns (Empty);
-    rpc VerifyPassword(VerifyPasswordReq) returns (VerifiedAccount);
-    rpc CheckAdmin(AdminEmail) returns (Empty);
+    rpc VerifyPassword(VerifyPasswordReq) returns (Account);
 
     rpc SearchUsers(SearchUsersReq) returns (SearchUsersPage);
 }
@@ -120,13 +119,9 @@ message VerifyPasswordReq {
     string password = 2;
 }
 
-message VerifiedAccount {
+message Account {
     oneof account {
         int64 user_id = 1;
         string admin_email = 2;
     }
-}
-
-message AdminEmail {
-    string email = 1;
 }

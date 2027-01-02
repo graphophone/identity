@@ -3,16 +3,30 @@ use sqlx::{PgConnection, Result};
 use crate::{database::IdentityDb, util};
 
 pub trait AdminsDb {
+    async fn get_removed_admins(&self, admins: &[AdminData]) -> Result<Vec<String>>;
     async fn sync_admins(&self, admins: &[AdminData]) -> anyhow::Result<()>;
     async fn check_email_available_with_transaction(
         tx: &mut PgConnection,
         email: &str,
     ) -> Result<()>;
     async fn verify_admin_password(&self, email: &str, password: &str) -> anyhow::Result<String>;
-    async fn check_admin(&self, email: &str) -> Result<()>;
 }
 
 impl AdminsDb for IdentityDb {
+    async fn get_removed_admins(&self, admins: &[AdminData]) -> Result<Vec<String>> {
+        let emails: Vec<String> = admins.iter().map(|v| v.email.to_lowercase()).collect();
+
+        sqlx::query_scalar!(
+            r"
+            SELECT email
+            FROM admins
+            WHERE email NOT IN (SELECT * FROM UNNEST($1::text[]));",
+            &emails
+        )
+        .fetch_all(&self.pool)
+        .await
+    }
+
     async fn sync_admins(&self, admins: &[AdminData]) -> anyhow::Result<()> {
         let mut emails = Vec::new();
         let mut password_hashes = Vec::new();
@@ -106,19 +120,6 @@ impl AdminsDb for IdentityDb {
         }
 
         Ok(res.email)
-    }
-
-    async fn check_admin(&self, email: &str) -> Result<()> {
-        sqlx::query!(
-            r"
-            SELECT email
-            FROM admins
-            WHERE email = $1;",
-            email
-        )
-        .fetch_one(&self.pool)
-        .await?;
-        Ok(())
     }
 }
 
